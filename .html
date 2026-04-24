@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Event Planner Pro</title>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+
+<!-- PDF Export -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+<!-- Chart -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Poppins', sans-serif;
+    background: linear-gradient(135deg,#667eea,#764ba2);
+    min-height: 100vh;
+    color: white;
+}
+
+/* AUTH */
+#auth {
+    max-width: 400px;
+    margin: 80px auto;
+    background: rgba(255,255,255,0.15);
+    padding: 30px;
+    border-radius: 20px;
+    backdrop-filter: blur(12px);
+}
+
+#auth h1 {
+    text-align: center;
+    margin-bottom: 20px;
+}
+
+input {
+    width: 100%;
+    padding: 14px;
+    margin: 10px 0;
+    border: none;
+    border-radius: 12px;
+    outline: none;
+}
+
+button {
+    width: 100%;
+    padding: 14px;
+    margin-top: 10px;
+    border: none;
+    border-radius: 12px;
+    background: #ff7a18;
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+#app {
+    display: none;
+}
+
+header {
+    padding: 20px;
+    background: rgba(0,0,0,0.2);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.container {
+    max-width: 1000px;
+    margin: auto;
+    padding: 20px;
+}
+
+.card {
+    background: rgba(255,255,255,0.15);
+    backdrop-filter: blur(10px);
+    padding: 20px;
+    border-radius: 20px;
+    margin-bottom: 20px;
+}
+
+.card h2 {
+    margin-bottom: 15px;
+}
+
+.list-item {
+    background: rgba(255,255,255,0.2);
+    padding: 10px;
+    border-radius: 10px;
+    margin-top: 10px;
+}
+
+.top-buttons {
+    display: flex;
+    gap: 10px;
+}
+
+.top-buttons button {
+    width: auto;
+    padding: 10px 15px;
+}
+
+canvas {
+    background: white;
+    border-radius: 15px;
+    padding: 10px;
+}
+
+.dark {
+    background: #111;
+}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="auth">
+    <h1>Event Planner Pro</h1>
+
+    <input id="email" type="email" placeholder="Email">
+    <input id="password" type="password" placeholder="Password">
+
+    <button onclick="signup()">Create Account</button>
+    <button onclick="login()">Login</button>
+</div>
+
+<!-- APP -->
+<div id="app">
+
+    <header>
+        <h2>Dashboard</h2>
+
+        <div class="top-buttons">
+            <button onclick="toggleDark()">🌙</button>
+            <button onclick="exportPDF()">📄</button>
+            <button onclick="logout()">🚪</button>
+        </div>
+    </header>
+
+    <div class="container" id="plannerContent">
+
+        <!-- TASKS -->
+        <div class="card">
+            <h2>Tasks</h2>
+
+            <input id="taskInput" placeholder="Add new task">
+            <button onclick="addTask()">Add Task</button>
+
+            <div id="taskList"></div>
+        </div>
+
+        <!-- EXPENSES -->
+        <div class="card">
+            <h2>Expenses</h2>
+
+            <input id="expenseName" placeholder="Expense name">
+            <input id="expenseAmount" type="number" placeholder="Amount">
+
+            <button onclick="addExpense()">Add Expense</button>
+
+            <div id="expenseList"></div>
+        </div>
+
+        <!-- ANALYTICS -->
+        <div class="card">
+            <h2>Analytics</h2>
+            <canvas id="expenseChart"></canvas>
+        </div>
+
+    </div>
+</div>
+
+<script>
+/* =========================
+   FIREBASE CONFIG
+========================= */
+
+const firebaseConfig = {
+    apiKey: "AIzaSyBDNADDv7LbKrLqSCdzaGIpMbmaZrauJOQ",
+    authDomain: "event-planner-pro-4ce05.firebaseapp.com",
+    projectId: "event-planner-pro-4ce05",
+    storageBucket: "event-planner-pro-4ce05.firebasestorage.app",
+    messagingSenderId: "708094809263",
+    appId: "1:708094809263:web:9e8372ffb34fd82b3d705a",
+    measurementId: "G-8J2E4K4T9L"
+};
+
+firebase.initializeApp(firebaseConfig);
+
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+/* =========================
+   AUTH
+========================= */
+
+function signup() {
+    const email = document.getElementById("email").value;
+    const password = document.getElementById("password").value;
+
+    auth.createUserWithEmailAndPassword(email, password)
+        .then(() => {
+            alert("Account Created Successfully");
+        })
+        .catch(error => {
+            alert(error.message);
+        });
+}
+
+function login() {
+    const email = document.getElementById("email").value;
+    const password = document.getElementById("password").value;
+
+    auth.signInWithEmailAndPassword(email, password)
+        .then(() => {
+            alert("Login Successful");
+        })
+        .catch(error => {
+            alert(error.message);
+        });
+}
+
+function logout() {
+    auth.signOut();
+}
+
+/* =========================
+   AUTH STATE
+========================= */
+
+auth.onAuthStateChanged(user => {
+    if (user) {
+        document.getElementById("auth").style.display = "none";
+        document.getElementById("app").style.display = "block";
+
+        loadTasks();
+        loadExpenses();
+    } else {
+        document.getElementById("auth").style.display = "block";
+        document.getElementById("app").style.display = "none";
+    }
+});
+
+/* =========================
+   TASKS
+========================= */
+
+function addTask() {
+    const task = document.getElementById("taskInput").value;
+
+    if (!task) {
+        alert("Enter task");
+        return;
+    }
+
+    db.collection("users")
+        .doc(auth.currentUser.uid)
+        .collection("tasks")
+        .add({
+            text: task,
+            createdAt: new Date()
+        });
+
+    document.getElementById("taskInput").value = "";
+}
+
+function loadTasks() {
+    db.collection("users")
+        .doc(auth.currentUser.uid)
+        .collection("tasks")
+        .onSnapshot(snapshot => {
+            let html = "";
+
+            snapshot.forEach(doc => {
+                html += `<div class="list-item">${doc.data().text}</div>`;
+            });
+
+            document.getElementById("taskList").innerHTML = html;
+        });
+}
+
+/* =========================
+   EXPENSES
+========================= */
+
+function addExpense() {
+    const name = document.getElementById("expenseName").value;
+    const amount = parseFloat(document.getElementById("expenseAmount").value);
+
+    if (!name || !amount) {
+        alert("Fill all fields");
+        return;
+    }
+
+    db.collection("users")
+        .doc(auth.currentUser.uid)
+        .collection("expenses")
+        .add({
+            name: name,
+            amount: amount,
+            createdAt: new Date()
+        });
+
+    document.getElementById("expenseName").value = "";
+    document.getElementById("expenseAmount").value = "";
+}
+
+let chart;
+
+function loadExpenses() {
+    db.collection("users")
+        .doc(auth.currentUser.uid)
+        .collection("expenses")
+        .onSnapshot(snapshot => {
+            let html = "";
+            let total = 0;
+
+            snapshot.forEach(doc => {
+                const data = doc.data();
+
+                total += data.amount;
+
+                html += `
+                    <div class="list-item">
+                        ${data.name} - $${data.amount}
+                    </div>
+                `;
+            });
+
+            document.getElementById("expenseList").innerHTML = html;
+            updateChart(total);
+        });
+}
+
+function updateChart(total) {
+    const ctx = document.getElementById("expenseChart");
+
+    if (chart) {
+        chart.destroy();
+    }
+
+    chart = new Chart(ctx, {
+        type: "bar",
+        data: {
+            labels: ["Total Expenses"],
+            datasets: [{
+                label: "Amount",
+                data: [total]
+            }]
+        }
+    });
+}
+
+/* =========================
+   DARK MODE
+========================= */
+
+function toggleDark() {
+    document.body.classList.toggle("dark");
+}
+
+/* =========================
+   PDF EXPORT
+========================= */
+
+function exportPDF() {
+    const element = document.getElementById("plannerContent");
+
+    html2pdf()
+        .from(element)
+        .save("event-planner.pdf");
+}
+</script>
+
+</body>
+</html>
